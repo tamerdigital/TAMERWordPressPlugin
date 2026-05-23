@@ -1,0 +1,12 @@
+# Build artifacts — the packaged ZIPs from build-zip.ps1.
+build/
+*.zip
+
+# OS junk
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/
+.idea/
+*.swp
