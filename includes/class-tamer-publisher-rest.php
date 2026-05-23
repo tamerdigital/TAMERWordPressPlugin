@@ -125,7 +125,11 @@ class Tamer_Publisher_Rest {
 
         $postarr = array(
             'post_title'   => sanitize_text_field( (string) ( $body['title'] ?? '' ) ),
-            'post_content' => wp_kses_post( (string) ( $body['content'] ?? '' ) ),
+            // Sanitise with the EXTENDED allowlist (see method below) so
+            // legitimate YouTube iframes survive. wp_kses_post on its own
+            // strips every <iframe>, which would silently lose every video
+            // the user embedded in the editor.
+            'post_content' => $this->sanitize_article_html( (string) ( $body['content'] ?? '' ) ),
             'post_excerpt' => sanitize_text_field( (string) ( $body['excerpt'] ?? '' ) ),
             'post_status'  => $status,
             'post_type'    => 'post',
@@ -211,6 +215,69 @@ class Tamer_Publisher_Rest {
         }
 
         return $new_id;
+    }
+
+    /**
+     * Article HTML sanitiser. Builds on the default wp_kses_post allowlist
+     * (the same one WP uses for post content) and adds:
+     *
+     *   - <iframe> restricted to youtube.com + youtube-nocookie.com hosts.
+     *     Anything else gets stripped (so we don't open an iframe-anywhere
+     *     XSS hole even if TAMER's renderer ever ships a bug).
+     *   - <figure>, <figcaption> (the standard image / table / embed
+     *     wrappers our renderer emits) — wp_kses_post already allows these
+     *     since WP 5.2 but we re-list to be explicit.
+     *   - id / class on every block tag so the renderer's wp-block-image,
+     *     wp-block-embed, etc. classes survive (themes use them to style).
+     */
+    private function sanitize_article_html( string $html ): string {
+        $allowed = wp_kses_allowed_html( 'post' );
+
+        // Force class + id through on the major block-level tags. wp_kses
+        // already permits these on most of them; making it explicit means
+        // a hardened wp_kses_post filter on the host site can't strip our
+        // wp-block-* hooks.
+        foreach ( array( 'figure', 'figcaption', 'div', 'p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'ul', 'ol', 'li', 'table', 'thead', 'tbody', 'tr', 'th', 'td' ) as $tag ) {
+            if ( ! isset( $allowed[ $tag ] ) ) {
+                $allowed[ $tag ] = array();
+            }
+            $allowed[ $tag ]['class'] = true;
+            $allowed[ $tag ]['id']    = true;
+        }
+
+        // iframe — locked to YouTube hosts only. wp_kses applies the
+        // attribute list AND its src-protocol filter; we restrict the src
+        // here, and the wp_kses_allowed_protocols filter limits the scheme.
+        $allowed['iframe'] = array(
+            'src'             => true,
+            'width'           => true,
+            'height'          => true,
+            'frameborder'     => true,
+            'allow'           => true,
+            'allowfullscreen' => true,
+            'title'           => true,
+            'loading'         => true,
+            'class'           => true,
+            'id'              => true,
+        );
+
+        // Strip every iframe whose src host isn't YouTube. wp_kses runs
+        // before this, so we operate on already-allowed iframes — we're
+        // just narrowing further.
+        $cleaned = wp_kses( $html, $allowed );
+
+        return preg_replace_callback(
+            '/<iframe\b[^>]*\bsrc=("|\')(.*?)\1[^>]*>.*?<\/iframe>/is',
+            function ( $match ) {
+                $src  = html_entity_decode( $match[2] );
+                $host = wp_parse_url( $src, PHP_URL_HOST );
+                if ( $host && preg_match( '/(?:^|\.)(youtube\.com|youtube-nocookie\.com|youtu\.be)$/i', $host ) ) {
+                    return $match[0]; // keep
+                }
+                return ''; // drop
+            },
+            $cleaned ?? ''
+        ) ?? $cleaned;
     }
 
     private function build_article_response( int $post_id ) {
