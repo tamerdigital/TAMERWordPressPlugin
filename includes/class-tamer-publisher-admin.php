@@ -1,6 +1,6 @@
 <?php
 /**
- * Admin UI — adds Settings → TAMER Publisher.
+ * Admin UI — adds Settings → tamerWriter.
  *
  * Renders a one-page form that shows:
  *   - The site URL (so the user pastes the right one into TAMER, not a
@@ -35,10 +35,10 @@ class Tamer_Publisher_Admin {
 
     public function register_menu() {
         add_options_page(
-            'TAMER Publisher',           // Page title
-            'TAMER Publisher',           // Menu title
+            'tamerWriter',           // Page title
+            'tamerWriter',           // Menu title
             'manage_options',            // Capability
-            'tamer-publisher',           // Slug
+            'tamerwriter',               // Slug
             array( $this, 'render_page' )
         );
     }
@@ -55,7 +55,7 @@ class Tamer_Publisher_Admin {
         );
         ?>
         <div class="wrap">
-            <h1>TAMER Publisher</h1>
+            <h1>tamerWriter</h1>
             <p style="max-width:720px;">
                 This plugin lets <a href="https://tamer.marketing" target="_blank" rel="noreferrer">TAMER</a>
                 push generated articles to this WordPress site as regular posts. Copy the
@@ -138,7 +138,7 @@ class Tamer_Publisher_Admin {
         $new_token = wp_generate_password( 64, false, false );
         update_option( TAMER_PUBLISHER_TOKEN_OPTION, $new_token, false );
 
-        wp_safe_redirect( admin_url( 'options-general.php?page=tamer-publisher&regenerated=1' ) );
+        wp_safe_redirect( admin_url( 'options-general.php?page=tamerwriter&regenerated=1' ) );
         exit;
     }
 }

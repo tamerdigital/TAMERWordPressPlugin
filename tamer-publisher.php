@@ -1,9 +1,9 @@
 <?php
 /**
- * Plugin Name:       TAMER Publisher
+ * Plugin Name:       tamerWriter
  * Plugin URI:        https://tamer.marketing
- * Description:       Publish AI-generated articles from TAMER directly to this WordPress site.
- * Version:           1.0.0
+ * Description:       Publish AI-generated articles from tamerWriter directly to this WordPress site.
+ * Version:           1.1.0
  * Requires at least: 5.6
  * Requires PHP:      7.4
  * Author:            TAMER
@@ -15,7 +15,8 @@
  *   - Adds a small REST namespace (/wp-json/tamer/v1) that TAMER calls
  *     to create / update / delete posts.
  *   - Adds a Settings page (Settings → TAMER Publisher) where the user
- *     copies the site URL + token to paste back into TAMER.
+ *     copies the site URL + token to paste back into TAMER (the admin
+ *     page is under Settings → tamerWriter — see admin class).
  *   - Stores ONE token in wp_options. Regenerating invalidates the old.
  *
  * It does NOT:
@@ -29,7 +30,7 @@ if ( ! defined( 'ABSPATH' ) ) {
     exit; // Direct file access blocked — WP loads us, nothing else should.
 }
 
-define( 'TAMER_PUBLISHER_VERSION', '1.0.0' );
+define( 'TAMER_PUBLISHER_VERSION', '1.1.0' );
 define( 'TAMER_PUBLISHER_CONTRACT_VERSION', 1 );
 define( 'TAMER_PUBLISHER_TOKEN_OPTION', 'tamer_publisher_token' );
 define( 'TAMER_PUBLISHER_FILE', __FILE__ );
@@ -37,6 +38,13 @@ define( 'TAMER_PUBLISHER_FILE', __FILE__ );
 require_once plugin_dir_path( __FILE__ ) . 'includes/class-tamer-publisher-auth.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/class-tamer-publisher-rest.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/class-tamer-publisher-admin.php';
+require_once plugin_dir_path( __FILE__ ) . 'includes/class-tamer-publisher-verify.php';
+
+// License-verify (phone-home): schedules the daily cron, fires an
+// immediate verify on activation, and registers the admin notice when
+// the plugin is unregistered or registered to a different domain. The
+// REST auth gate above also checks this status. See class for details.
+Tamer_Publisher_Verify::bootstrap( __FILE__ );
 
 /**
  * Activation: generate a token on first activation (and only then — never

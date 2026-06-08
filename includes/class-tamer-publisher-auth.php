@@ -55,6 +55,19 @@ class Tamer_Publisher_Auth {
             );
         }
 
+        // License gate: if the last verify reported domain_mismatch (token
+        // is registered to a different site — almost certainly a copied
+        // plugin), refuse REST traffic even though the local token matches.
+        // not_registered + ok both fall through (a fresh install hasn't
+        // verified yet and a healthy install both need to keep serving).
+        if ( class_exists( 'Tamer_Publisher_Verify' ) && ! Tamer_Publisher_Verify::is_authorised_for_rest() ) {
+            return new WP_Error(
+                'tamer_auth_domain_mismatch',
+                'This plugin token is registered to a different WordPress site. Reconnect from TAMER to authorise this site.',
+                array( 'status' => 403 )
+            );
+        }
+
         return true;
     }
 }
